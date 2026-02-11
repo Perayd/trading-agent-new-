@@ -1,0 +1,48 @@
+import ccxt
+import time
+
+# === CONFIG ===
+API_KEY = "YOUR_API_KEY"
+API_SECRET = "YOUR_API_SECRET"
+
+SYMBOL = "BTC/USDT"
+TRADE_AMOUNT = 0.001  # BTC
+TIMEFRAME = "1m"
+
+# === EXCHANGE SETUP ===
+exchange = ccxt.binance({
+    "apiKey": API_KEY,
+    "secret": API_SECRET,
+    "enableRateLimit": True,
+})
+
+# === STRATEGY ===
+def should_buy(candles):
+    return candles[-1][4] > candles[-2][4]  # simple momentum
+
+def should_sell(candles):
+    return candles[-1][4] < candles[-2][4]
+
+# === MAIN LOOP ===
+while True:
+    try:
+        candles = exchange.fetch_ohlcv(SYMBOL, timeframe=TIMEFRAME, limit=3)
+        price = candles[-1][4]
+
+        balance = exchange.fetch_balance()
+        usdt = balance["USDT"]["free"]
+        btc = balance["BTC"]["free"]
+
+        if should_buy(candles) and usdt > price * TRADE_AMOUNT:
+            exchange.create_market_buy_order(SYMBOL, TRADE_AMOUNT)
+            print("✅ BUY executed")
+
+        elif should_sell(candles) and btc > TRADE_AMOUNT:
+            exchange.create_market_sell_order(SYMBOL, TRADE_AMOUNT)
+            print("❌ SELL executed")
+
+        time.sleep(60)
+
+    except Exception as e:
+        print("Error:", e)
+        time.sleep(10)
